@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banco prova OCR</title>
+<link rel="stylesheet" href="common.css"/>
+<style>
+/* Banco prova OCR: confronta la lettura vecchia (foto intera, ita+eng) con quella nuova (ocr.js).
+   Non salva niente su Supabase e non tocca la produzione. */
+:root{--navy:#1E3A5F;--ink:#16233a;--mute:#6b7c93;--ok:#2E7D32;--ko:#C62828;--line:#e3e8ef}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f9;color:var(--ink);font:15px/1.5 'DM Sans',system-ui,sans-serif}
+header{background:var(--navy);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;flex:1}
+header a{color:#cfe3ff;font-size:14px}
+main{max-width:1000px;margin:0 auto;padding:14px}
+.box{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.seg button{border:1px solid var(--navy);background:#fff;color:var(--navy);padding:10px 18px;font-weight:700;font-size:15px;cursor:pointer;min-height:44px}
+.seg button:first-child{border-radius:10px 0 0 10px}.seg button:last-child{border-radius:0 10px 10px 0;border-left:0}
+.seg button.on{background:var(--navy);color:#fff}
+.btn{background:var(--navy);color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:15px;font-weight:700;cursor:pointer;min-height:44px}
+.btn.sec{background:#e8edf4;color:var(--navy)}
+.btn:disabled{opacity:.5}
+.nota{color:var(--mute);font-size:13px;margin:6px 0 0}
+#stato{font-size:13px;color:var(--mute)}
+/* stesso riquadro di produzione.html */
+#scan-wrap{position:relative;height:min(62vh,520px);overflow:hidden;background:#000;border-radius:10px;display:none;margin-top:10px}
+#scan-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#scan-guide{position:absolute;border:3px solid #4FC3F7;border-radius:10px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);pointer-events:none}
+#riepilogo{font-weight:700}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.card h3{margin:0 0 8px;font-size:14px;color:var(--mute);font-weight:600}
+.imgs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.imgs img{width:100%;border-radius:6px;border:1px solid var(--line);background:#fafafa}
+.imgs small{display:block;color:var(--mute);font-size:12px}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:600;font-size:12px}
+td.num{font-family:'DM Mono',monospace;font-weight:600}
+.ok{color:var(--ok)}.ko{color:var(--ko)}
+.veri{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center;font-size:13px;color:var(--mute)}
+.veri input{width:120px;font-size:16px;padding:8px;border:1px solid var(--line);border-radius:8px}
+details{margin-top:8px;font-size:12px;color:var(--mute)}
+details pre{white-space:pre-wrap;font-size:12px;background:#f6f8fa;padding:8px;border-radius:6px}
+@media(max-width:600px){.imgs{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Banco prova OCR display</h1>
+  <a href="produzione.html">← Produzione</a>
+</header>
+<main>
+  <div class="box">
+    <div class="row">
+      <div class="seg"><button id="b-V7" class="on" onclick="setPiega('V7')">V7</button><button id="b-P5" onclick="setPiega('P5')">P5</button></div>
+      <button class="btn" id="b-cam" onclick="apriCamera()">📷 Fotocamera</button>
+      <label class="btn sec" style="display:inline-flex;align-items:center">🖼 Carica foto<input type="file" accept="image/*" multiple style="display:none" onchange="caricaFoto(this.files);this.value=''"></label>
+    </div>
+    <p class="nota">Ogni scatto viene letto due volte: con il metodo attuale (foto intera, italiano+inglese) e con quello nuovo (solo il riquadro, immagine preparata). Scrivendo i valori veri sotto ogni risultato vedi chi ha letto giusto. Non salva niente e non tocca la produzione.</p>
+    <p class="nota">Per le foto caricate il riquadro è ricavato al centro della foto, con le stesse proporzioni del mirino: fotografa il display al centro.</p>
+    <div id="scan-wrap"><video id="scan-video" autoplay playsinline muted></video><div id="scan-guide"></div></div>
+    <div class="row" id="cam-ctrl" style="display:none;margin-top:10px">
+      <button class="btn" id="b-scatta" onclick="scatta()">Scatta e confronta</button>
+      <button class="btn sec" onclick="chiudiCamera()">Chiudi fotocamera</button>
+    </div>
+    <p id="stato"></p>
+  </div>
+  <div class="box"><span id="riepilogo">Nessuna prova ancora.</span></div>
+  <div id="risultati"></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="ocr.js"></script>
+<script>
+{
+// ── parser della versione precedente (copiati da produzione.html prima della modifica) ──
+// ── Parser P5: posizione verticale ──
+function vecchioP5(testo){
+  var righe=testo.split('\n').map(function(r){return r.trim();}).filter(function(r){return r.length>0;});
+  var trovati=[];
+  righe.forEach(function(riga,i){
+    var m=riga.match(/\b[0-9][0-9,]{3,}[0-9]\b/g);
+    if(m)m.forEach(function(v){var n=parseInt(v.replace(/,/g,''),10);if(n>=100)trovati.push({riga:i,val:n});});
+  });
+  if(trovati.length===0)return{copie_buone:null,scarti:null};
+  var perRiga={};
+  trovati.forEach(function(t){if(!perRiga[t.riga])perRiga[t.riga]=[];perRiga[t.riga].push(t.val);});
+  var rk=Object.keys(perRiga).map(Number).sort(function(a,b){return a-b;});
+  if(rk.length===1){var n=perRiga[rk[0]];return n.length>=2?{copie_buone:n[0],scarti:n[1]}:{copie_buone:n[0],scarti:null};}
+  var ra=rk[rk.length-2],rb=rk[rk.length-1],na=perRiga[ra],nb=perRiga[rb];
+  return{copie_buone:na[na.length-1],scarti:nb[nb.length-1]};
+}
+
+// ── Parser V7: cerca etichette testo ──
+function vecchioV7(testo){
+  var lines=testo.toLowerCase().split('\n');
+  var copie=null,scarti=null;
+  lines.forEach(function(l){
+    var nums=l.match(/[0-9][0-9,\.]{3,}/g);
+    if(!nums)return;
+    var v=parseInt(nums[0].replace(/[,.]/g,''),10);
+    if(isNaN(v)||v<100)return;
+    if(/cop.*buo|buo.*cop|good/.test(l))copie=v;
+    else if(/scar|waste|bad/.test(l))scarti=v;
+  });
+  // fallback posizionale se non trovato con etichette
+  if(copie===null){
+    var tutti=[];
+    testo.split('\n').forEach(function(l){
+      var m=l.match(/[0-9][0-9,\.]{3,}/g);
+      if(m)m.forEach(function(v){var n=parseInt(v.replace(/[,.]/g,''),10);if(n>=100)tutti.push(n);});
+    });
+    if(tutti.length>=2){tutti.sort(function(a,b){return b-a;});copie=tutti[0];scarti=tutti[1];}
+    else if(tutti.length===1)copie=tutti[0];
+  }
+  return{copie_buone:copie,scarti:scarti};
+}
+
+
+window.vecchioP5=vecchioP5;window.vecchioV7=vecchioV7;
+}
+</script>
+<script>
+{
+var stream=null,prove=[],coda=Promise.resolve();
+function $(id){return document.getElementById(id);}
+function stato(t){$('stato').textContent=t;}
+function fmt(n){return n==null?'—':n.toLocaleString('it-IT');}
+window.setPiega=function(p){
+  _scanPiega=p;$('b-V7').classList.toggle('on',p==='V7');$('b-P5').classList.toggle('on',p==='P5');_scanPosGuide();
+};
+window.apriCamera=async function(){
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}}});
+    $('scan-video').srcObject=stream;$('scan-wrap').style.display='block';$('cam-ctrl').style.display='flex';_scanPosGuide();
+  }catch(e){stato('Fotocamera non disponibile: '+e.message);}
+};
+window.chiudiCamera=function(){
+  if(stream)stream.getTracks().forEach(function(t){t.stop();});stream=null;
+  $('scan-wrap').style.display='none';$('cam-ctrl').style.display='none';
+};
+window.scatta=function(){
+  var v=$('scan-video');
+  var intera=document.createElement('canvas');intera.width=v.videoWidth;intera.height=v.videoHeight;
+  intera.getContext('2d').drawImage(v,0,0);
+  accoda(intera,_scanRitaglio(v),'Fotocamera');
+};
+window.caricaFoto=function(files){
+  Array.prototype.forEach.call(files,function(f){
+    var img=new Image(),url=URL.createObjectURL(f);
+    img.onload=function(){
+      var intera=document.createElement('canvas');intera.width=img.naturalWidth;intera.height=img.naturalHeight;
+      intera.getContext('2d').drawImage(img,0,0);URL.revokeObjectURL(url);
+      var d=OCR_GUIDE[_scanPiega],sw=intera.width*d.w,sh=intera.height*d.h;
+      var rit=document.createElement('canvas');rit.width=Math.round(sw);rit.height=Math.round(sh);
+      rit.getContext('2d').drawImage(intera,(intera.width-sw)/2,(intera.height-sh)/2,sw,sh,0,0,rit.width,rit.height);
+      accoda(intera,rit,f.name);
+    };
+    img.src=url;
+  });
+};
+function accoda(intera,ritaglio,nome){
+  var piega=_scanPiega;
+  coda=coda.then(function(){return prova(intera,ritaglio,nome,piega);}).catch(function(e){stato('Errore: '+e.message);});
+}
+async function prova(intera,ritaglio,nome,piega){
+  stato('Lettura in corso: '+nome+'…');
+  var t0=performance.now();
+  var es=await _ocrEsegui(ritaglio,piega);
+  var t1=performance.now();
+  // metodo precedente: foto intera, italiano+inglese, motore avviato da zero a ogni foto
+  var r=await Tesseract.recognize(intera.toDataURL('image/jpeg',0.92),'ita+eng',{logger:function(){}});
+  var t2=performance.now();
+  var vecchio=piega==='P5'?vecchioP5(r.data.text):vecchioV7(r.data.text);
+  var p={id:prove.length,nome:nome,piega:piega,nuovo:es.risultato,vecchio:vecchio,msN:Math.round(t1-t0),msV:Math.round(t2-t1),
+    largh:es.largh,rit:_ocrJpeg(ritaglio,700,0.8),elab:_ocrJpeg(es.elab,700,0.8),
+    txtN:(es.dTesto?es.dTesto.text+'\n— solo cifre —\n':'')+es.dCifre.text,txtV:r.data.text,veroC:null,veroS:null};
+  prove.unshift(p);disegna();stato('Fatto: '+nome);
+}
+function esito(val,vero){if(vero==null)return '';return val===vero?'ok':'ko';}
+function disegna(){
+  $('risultati').innerHTML=prove.map(function(p){
+    return '<div class="card"><h3>'+esc(p.nome)+' · '+p.piega+'</h3>'+
+      '<div class="imgs"><div><img src="'+p.rit+'" alt=""><small>Riquadro letto</small></div><div><img src="'+p.elab+'" alt=""><small>Immagine preparata (larghezza '+p.largh+' px)</small></div></div>'+
+      '<table><thead><tr><th>Metodo</th><th>Copie buone</th><th>Scarti</th><th>Tempo</th></tr></thead><tbody>'+
+      '<tr><td>Nuovo</td><td class="num '+esito(p.nuovo.copie_buone,p.veroC)+'">'+fmt(p.nuovo.copie_buone)+'</td><td class="num '+esito(p.nuovo.scarti,p.veroS)+'">'+fmt(p.nuovo.scarti)+'</td><td>'+(p.msN/1000).toFixed(1)+' s</td></tr>'+
+      '<tr><td>Vecchio</td><td class="num '+esito(p.vecchio.copie_buone,p.veroC)+'">'+fmt(p.vecchio.copie_buone)+'</td><td class="num '+esito(p.vecchio.scarti,p.veroS)+'">'+fmt(p.vecchio.scarti)+'</td><td>'+(p.msV/1000).toFixed(1)+' s</td></tr>'+
+      '</tbody></table>'+
+      '<div class="veri">Valori veri: <input inputmode="numeric" placeholder="copie" value="'+(p.veroC==null?'':p.veroC)+'" onchange="vero('+p.id+',\'C\',this.value)"><input inputmode="numeric" placeholder="scarti" value="'+(p.veroS==null?'':p.veroS)+'" onchange="vero('+p.id+',\'S\',this.value)"></div>'+
+      '<details><summary>Testo letto</summary><pre>'+esc('NUOVO\n'+p.txtN+'\n\nVECCHIO\n'+p.txtV)+'</pre></details></div>';
+  }).join('');
+  riepilogo();
+}
+window.vero=function(id,k,v){
+  var p=prove.find(function(x){return x.id===id;});if(!p)return;
+  var n=parseInt(String(v).replace(/[^\d]/g,''),10);p['vero'+k]=isNaN(n)?null:n;disegna();
+};
+function riepilogo(){
+  var c=prove.filter(function(p){return p.veroC!=null&&p.veroS!=null;});
+  if(!prove.length){$('riepilogo').textContent='Nessuna prova ancora.';return;}
+  if(!c.length){$('riepilogo').textContent=prove.length+' prove. Scrivi i valori veri per contare le letture giuste.';return;}
+  function giusti(k){return c.filter(function(p){return p[k].copie_buone===p.veroC&&p[k].scarti===p.veroS;}).length;}
+  $('riepilogo').textContent='Letture del tutto giuste su '+c.length+' prove con valori veri: nuovo '+giusti('nuovo')+', vecchio '+giusti('vecchio')+'.';
+}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+}
+</script>
+</body>
+</html>
