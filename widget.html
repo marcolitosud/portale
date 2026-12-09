@@ -131,10 +131,12 @@ h3{font-size:13px;font-weight:600;margin:14px 0 2px;color:var(--ink)}
 const CODICE = "__CODICE__";
 const API = "https://pkxeljiuqbtsyfgbdbfb.supabase.co/functions/v1/widget-stato";
 const PORTALE = "https://marcolitosud.github.io/portale/programmazione.html";
+const LOGO_URL = "https://marcolitosud.github.io/portale/widget-logo.png";
 const AGGIORNA_MIN = 10; // richiesta a iOS: ogni 10 min (iOS decide, di solito 15–60)
 
 const fm = FileManager.local();
 const CACHE = fm.joinPath(fm.documentsDirectory(), "effe-rotative-cache.json");
+const LOGO_FILE = fm.joinPath(fm.documentsDirectory(), "effe-rotative-logo.png");
 
 const ICONA = {
   stampa: "play.circle.fill", avviamento: "gearshape.fill", fermo: "exclamationmark.octagon.fill",
@@ -159,6 +161,18 @@ function durata(ms) {
   return m < 60 ? m + " min" : Math.floor(m / 60) + " h " + p2(m % 60);
 }
 const breve = (s) => (s || "").replace(/ N°\d+$/, "").replace(/^[^—]+—/, "");
+
+// Logo: scaricato una volta e tenuto in memoria sul telefono
+async function caricaLogo() {
+  try {
+    if (fm.fileExists(LOGO_FILE)) return fm.readImage(LOGO_FILE);
+    const img = await new Request(LOGO_URL).loadImage();
+    fm.writeImage(LOGO_FILE, img);
+    return img;
+  } catch (e) {
+    return null;
+  }
+}
 
 async function carica() {
   const req = new Request(API);
@@ -249,7 +263,13 @@ function widgetHome(d, famiglia) {
   w.url = PORTALE;
   w.setPadding(12, 14, 12, 14);
   const head = w.addStack();
-  const t = head.addText("Rotative · Oricola");
+  head.centerAlignContent();
+  if (LOGO) {
+    const li = head.addImage(LOGO);
+    li.imageSize = famiglia === "small" ? new Size(16, 16) : new Size(20, 20);
+    head.addSpacer(6);
+  }
+  const t = head.addText(famiglia === "small" ? "Rotative" : "Rotative · Oricola");
   t.font = Font.semiboldSystemFont(13);
   t.textColor = TESTO;
   head.addSpacer();
@@ -362,6 +382,7 @@ function widgetBlocco(d, famiglia) {
 }
 
 const d = await carica();
+const LOGO = await caricaLogo();
 const famiglia = config.widgetFamily || "medium";
 const w = famiglia.startsWith("accessory") ? widgetBlocco(d, famiglia) : widgetHome(d, famiglia);
 w.refreshAfterDate = new Date(Date.now() + AGGIORNA_MIN * 60000);
