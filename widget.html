@@ -105,7 +105,7 @@ h3{font-size:13px;font-weight:600;margin:14px 0 2px;color:var(--ink)}
       <li>Apri Scriptable, tocca <strong>+</strong>, incolla lo script, tocca il titolo in alto e chiamalo <strong>Rotative</strong>. Tocca ▶ per una prova.</li>
       <li>Sulla schermata Home tieni premuto, tocca <strong>Modifica → Aggiungi widget</strong>, scegli <strong>Scriptable</strong> e la misura (consigliata: media).</li>
       <li>Tieni premuto il widget → <strong>Modifica widget</strong> → Script: <strong>Rotative</strong>.</li>
-      <li>Schermata di blocco (facoltativo): tieni premuto il blocco schermo → <strong>Personalizza</strong> → aggiungi un widget Scriptable rettangolare con lo stesso script.</li>
+      <li>Schermata di blocco (facoltativo): tieni premuto il blocco schermo → <strong>Personalizza</strong> → aggiungi un widget Scriptable rettangolare con lo stesso script. Nel campo <strong>Parameter</strong> lascia vuoto per vedere entrambe le rotative, oppure scrivi <strong>1</strong> o <strong>2</strong> per un widget dedicato a una sola rotativa, con più dettagli (puoi metterne due affiancati).</li>
     </ol>
     <h3>Sul Mac</h3>
     <ol class="steps">
@@ -299,28 +299,65 @@ function widgetHome(d, famiglia) {
   return w;
 }
 
+// Riga compatta per la schermata di blocco: stato + dato più utile.
+function compatto(r) {
+  const seg = (r.segnatura || "").replace(" segnatura", "");
+  if (r.stato === "fermo") {
+    return "FERMO " + (r.fermo_inizio_ms ? durata(r.fermo_inizio_ms) : "") + (r.fermo_motivo ? " " + r.fermo_motivo : "");
+  }
+  if (r.stato === "libera") return "libera" + (r.prossimo ? " · poi " + breve(r.prossimo.commessa) : "");
+  if (r.stato === "avviamento") return "avviam. " + breve(r.commessa) + " " + seg;
+  if (r.stato === "pausa") return "pausa " + breve(r.commessa) + " " + seg;
+  const perc = r.copie > 0 && r.target > 0 ? " " + Math.round((r.copie / r.target) * 100) + "%" : "";
+  return breve(r.commessa) + " " + seg + perc;
+}
+const SIMBOLO = { stampa: "▶", avviamento: "⚙", fermo: "■", pausa: "Ⅱ", libera: "—" };
+
+function riga1(w, txt, bold) {
+  const t = w.addText(txt);
+  t.font = bold ? Font.semiboldSystemFont(13) : Font.systemFont(12);
+  t.lineLimit = 1;
+  t.minimumScaleFactor = 0.65;
+  return t;
+}
+
 function widgetBlocco(d, famiglia) {
   const w = new ListWidget();
   w.url = PORTALE;
   if (d.errore) {
-    w.addText(famiglia === "accessoryInline" ? "Rotative: errore" : d.errore).font = Font.systemFont(12);
+    riga1(w, famiglia === "accessoryInline" ? "Rotative: errore" : d.errore, false);
     return w;
   }
-  const corto = { stampa: "▶", avviamento: "⚙", fermo: "■ FERMO", pausa: "Ⅱ", libera: "—" };
+  // Parametro del widget (campo "Parameter"): 1 o 2 = solo quella rotativa, in dettaglio
+  const par = String(args.widgetParameter || "").trim();
+  const sola = d.rotative.find((r) => String(r.kba) === par);
+
   if (famiglia === "accessoryInline") {
-    w.addText(d.rotative.map((r) => "K" + r.kba + " " + (ETICHETTA[r.stato] || "")).join(" · "));
+    const lista = sola ? [sola] : d.rotative;
+    w.addText(lista.map((r) => "K" + r.kba + " " + SIMBOLO[r.stato] + " " + compatto(r)).join(" · "));
     return w;
   }
-  for (const r of d.rotative) {
-    let txt = "KBA" + r.kba + " " + corto[r.stato] + " ";
-    if (r.stato === "fermo") txt += r.fermo_inizio_ms ? durata(r.fermo_inizio_ms) : "";
-    else if (r.stato === "libera") txt += "libera";
-    else txt += breve(r.commessa) + " " + (r.segnatura || "").replace(" segnatura", "");
-    const t = w.addText(txt);
-    t.font = Font.systemFont(13);
-    t.lineLimit = 1;
-    t.minimumScaleFactor = 0.7;
+  if (famiglia === "accessoryCircular") {
+    for (const r of (sola ? [sola] : d.rotative)) riga1(w, "K" + r.kba + " " + SIMBOLO[r.stato], true);
+    return w;
   }
+
+  if (sola) {
+    // Rettangolare dedicato a una rotativa: 3 righe di dettaglio
+    const r = sola;
+    riga1(w, r.nome + " · " + (ETICHETTA[r.stato] || r.stato), true);
+    if (r.stato === "libera") {
+      riga1(w, r.prossimo ? "poi: " + breve(r.prossimo.commessa) + " " + r.prossimo.segnatura.replace(" segnatura", "") : "nessun lavoro in programma", false);
+    } else {
+      riga1(w, breve(r.commessa) + " · " + (r.segnatura || "") + (r.pagine ? " · " + r.pagine : ""), false);
+      riga1(w, dettaglio(r).replace("tiratura", "tir."), false);
+    }
+    return w;
+  }
+
+  // Rettangolare con entrambe: una riga per rotativa + ora aggiornamento
+  for (const r of d.rotative) riga1(w, "KBA" + r.kba + " " + SIMBOLO[r.stato] + " " + compatto(r), false);
+  riga1(w, (d.daCache ? "dati delle " : "agg. ") + hhmm(new Date(d.aggiornato)), false);
   return w;
 }
 
