@@ -218,10 +218,11 @@ function prossimo(r) {
   const p = r.prossimo;
   const t = p.inizio_previsto ? new Date(p.inizio_previsto) : null;
   const quando = t && t.getTime() > Date.now() ? " · " + hhmm(t) : "";
-  return "poi: " + breve(p.commessa) + " " + (p.segnatura || "").replace(" segnatura", " seg.") + quando;
+  return "prossima: " + breve(p.commessa) + " " + (p.segnatura || "").replace(" segnatura", " seg.") + quando;
 }
 
 function riga(stack, r, grande) {
+  // Riga 1: icona · KBA n · commessa e segnatura ........ stato
   const top = stack.addStack();
   top.centerAlignContent();
   const sym = SFSymbol.named(ICONA[r.stato] || "circle");
@@ -233,27 +234,33 @@ function riga(stack, r, grande) {
   const n = top.addText(r.nome);
   n.font = Font.semiboldSystemFont(16);
   n.textColor = TESTO;
+  if (r.stato !== "libera") {
+    top.addSpacer(8);
+    const seg = (r.segnatura || "").replace(" segnatura", grande ? " segnatura" : " seg.");
+    const c = top.addText(breve(r.commessa) + " · " + seg + (grande && r.pagine ? " (" + r.pagine + ")" : ""));
+    c.font = Font.mediumSystemFont(14);
+    c.textColor = TESTO;
+    c.lineLimit = 1;
+    c.minimumScaleFactor = 0.7;
+  }
   top.addSpacer();
   const s = top.addText(ETICHETTA[r.stato] || r.stato);
   s.font = Font.mediumSystemFont(14);
   s.textColor = COLORE[r.stato];
+  s.lineLimit = 1;
 
+  // Riga 2: dettaglio (da quando, copie, fermo) · Riga 3: prossima commessa in programma
   const righe = [];
-  if (r.stato !== "libera") {
-    righe.push([(breve(r.commessa) || r.commessa || "") + (r.segnatura ? " · " + r.segnatura : "") +
-      (grande && r.pagine ? " (" + r.pagine + ")" : ""), 14, TESTO2]);
-    righe.push([dettaglio(r), 13, TESTO2]);
-  }
-  // nel medio c'è spazio per il "prossimo" solo se la rotativa è libera
-  const pr = (grande || r.stato === "libera") ? prossimo(r) : null;
-  if (pr) righe.push([pr, 13, TESTO2]);
-  for (const [txt, size, col] of righe) {
+  if (r.stato !== "libera") righe.push(dettaglio(r));
+  const pr = prossimo(r);
+  righe.push(pr || (r.stato === "libera" ? "nessun lavoro in programma" : ""));
+  for (const txt of righe) {
     if (!txt) continue;
     const t = stack.addText(txt);
-    t.font = Font.systemFont(size);
-    t.textColor = col;
+    t.font = Font.systemFont(13);
+    t.textColor = TESTO2;
     t.lineLimit = 1;
-    t.minimumScaleFactor = 0.8;
+    t.minimumScaleFactor = 0.75;
   }
 }
 
