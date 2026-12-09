@@ -225,28 +225,28 @@ function riga(stack, r, grande) {
   const top = stack.addStack();
   top.centerAlignContent();
   const sym = SFSymbol.named(ICONA[r.stato] || "circle");
-  sym.applyFont(Font.systemFont(13));
+  sym.applyFont(Font.systemFont(16));
   const img = top.addImage(sym.image);
-  img.imageSize = new Size(13, 13);
+  img.imageSize = new Size(16, 16);
   img.tintColor = COLORE[r.stato];
   top.addSpacer(5);
   const n = top.addText(r.nome);
-  n.font = Font.semiboldSystemFont(14);
+  n.font = Font.semiboldSystemFont(16);
   n.textColor = TESTO;
   top.addSpacer();
   const s = top.addText(ETICHETTA[r.stato] || r.stato);
-  s.font = Font.mediumSystemFont(12);
+  s.font = Font.mediumSystemFont(14);
   s.textColor = COLORE[r.stato];
 
   const righe = [];
   if (r.stato !== "libera") {
     righe.push([(breve(r.commessa) || r.commessa || "") + (r.segnatura ? " · " + r.segnatura : "") +
-      (grande && r.pagine ? " (" + r.pagine + ")" : ""), 12, TESTO2]);
-    righe.push([dettaglio(r), 11, TESTO2]);
+      (grande && r.pagine ? " (" + r.pagine + ")" : ""), 14, TESTO2]);
+    righe.push([dettaglio(r), 13, TESTO2]);
   }
   // nel medio c'è spazio per il "prossimo" solo se la rotativa è libera
   const pr = (grande || r.stato === "libera") ? prossimo(r) : null;
-  if (pr) righe.push([pr, 11, TESTO2]);
+  if (pr) righe.push([pr, 13, TESTO2]);
   for (const [txt, size, col] of righe) {
     if (!txt) continue;
     const t = stack.addText(txt);
@@ -261,16 +261,16 @@ function widgetHome(d, famiglia) {
   const w = new ListWidget();
   w.backgroundColor = SFONDO;
   w.url = PORTALE;
-  w.setPadding(12, 14, 12, 14);
+  w.setPadding(10, 14, 10, 14);
   const head = w.addStack();
   head.centerAlignContent();
   if (LOGO) {
     const li = head.addImage(LOGO);
-    li.imageSize = famiglia === "small" ? new Size(16, 16) : new Size(20, 20);
+    li.imageSize = famiglia === "small" ? new Size(18, 18) : new Size(22, 22);
     head.addSpacer(6);
   }
   const t = head.addText(famiglia === "small" ? "Rotative" : "Rotative · Oricola");
-  t.font = Font.semiboldSystemFont(13);
+  t.font = Font.semiboldSystemFont(15);
   t.textColor = TESTO;
   head.addSpacer();
   if (d.errore) {
@@ -281,9 +281,9 @@ function widgetHome(d, famiglia) {
     return w;
   }
   const agg = head.addText((d.daCache ? "dati delle " : "agg. ") + hhmm(new Date(d.aggiornato)));
-  agg.font = Font.systemFont(10);
+  agg.font = Font.systemFont(12);
   agg.textColor = TESTO2;
-  w.addSpacer(8);
+  w.addSpacer(6);
 
   if (famiglia === "small") {
     for (const r of d.rotative) {
@@ -291,17 +291,17 @@ function widgetHome(d, famiglia) {
       st.centerAlignContent();
       const sym = SFSymbol.named(ICONA[r.stato] || "circle");
       const img = st.addImage(sym.image);
-      img.imageSize = new Size(12, 12);
+      img.imageSize = new Size(14, 14);
       img.tintColor = COLORE[r.stato];
       st.addSpacer(4);
       const n = st.addText(r.nome + " · " + (ETICHETTA[r.stato] || ""));
-      n.font = Font.semiboldSystemFont(12);
+      n.font = Font.semiboldSystemFont(14);
       n.textColor = TESTO;
       n.lineLimit = 1;
       n.minimumScaleFactor = 0.8;
       if (r.stato !== "libera") {
         const c = w.addText(breve(r.commessa) + " · " + (r.segnatura || "").replace(" segnatura", ""));
-        c.font = Font.systemFont(11);
+        c.font = Font.systemFont(13);
         c.textColor = TESTO2;
         c.lineLimit = 1;
       }
@@ -312,7 +312,7 @@ function widgetHome(d, famiglia) {
 
   const grande = famiglia === "large";
   d.rotative.forEach((r, i) => {
-    if (i > 0) w.addSpacer(grande ? 12 : 6);
+    if (i > 0) w.addSpacer(grande ? 12 : 5);
     riga(w, r, grande);
   });
   w.addSpacer();
@@ -335,7 +335,7 @@ const SIMBOLO = { stampa: "▶", avviamento: "⚙", fermo: "■", pausa: "Ⅱ", 
 
 function riga1(w, txt, bold) {
   const t = w.addText(txt);
-  t.font = bold ? Font.semiboldSystemFont(13) : Font.systemFont(12);
+  t.font = bold ? Font.semiboldSystemFont(15) : Font.systemFont(14);
   t.lineLimit = 1;
   t.minimumScaleFactor = 0.65;
   return t;
