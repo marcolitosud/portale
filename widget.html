@@ -364,8 +364,9 @@ async function sb(path, opt){
   const r = await fetch(SB_URL + '/rest/v1/' + path, Object.assign({}, opt, {
     headers: Object.assign({}, _sbH(), {'Content-Type':'application/json'}, opt.headers || {})
   }));
-  if(!r.ok) throw new Error(r.status + ': ' + await r.text());
-  return r.status === 204 ? null : r.json();
+  const txt = await r.text();
+  if(!r.ok) throw new Error(r.status + ': ' + txt);
+  return txt ? JSON.parse(txt) : null;   // 201/204 con "return=minimal" non hanno corpo
 }
 
 async function carica(){
