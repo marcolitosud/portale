@@ -111,7 +111,7 @@ h3{font-size:13px;font-weight:600;margin:14px 0 2px;color:var(--ink)}
     <ol class="steps">
       <li>Installa l'app gratuita <a href="https://apps.apple.com/app/id1405459188" target="_blank" rel="noopener">Scriptable</a>.</li>
       <li>Apri Scriptable, tocca <strong>+</strong>, incolla lo script, tocca il titolo in alto e chiamalo <strong>Rotative</strong> (o <strong>Fotovoltaico</strong>). Tocca ▶ per una prova. Per avere entrambi i widget ripeti con l'altro script.</li>
-      <li>Sulla schermata Home tieni premuto, tocca <strong>Modifica → Aggiungi widget</strong>, scegli <strong>Scriptable</strong> e la misura (consigliata: media).</li>
+      <li>Sulla schermata Home tieni premuto, tocca <strong>Modifica → Aggiungi widget</strong>, scegli <strong>Scriptable</strong> e la misura: media per lo stato essenziale, grande per avanzamento, fine stimata, scarti, totali del giorno e prossime commesse.</li>
       <li>Tieni premuto il widget → <strong>Modifica widget</strong> → Script: <strong>Rotative</strong> (o <strong>Fotovoltaico</strong>).</li>
       <li>Schermata di blocco (facoltativo): tieni premuto il blocco schermo → <strong>Personalizza</strong> → aggiungi un widget Scriptable rettangolare con lo stesso script. Nel campo <strong>Parameter</strong> lascia vuoto per vedere entrambe le rotative, oppure scrivi <strong>1</strong> o <strong>2</strong> per un widget dedicato a una sola rotativa, con più dettagli (puoi metterne due affiancati). Il fotovoltaico ha anche il formato tondo, con la potenza e un anello che indica la percentuale della potenza di picco.</li>
     </ol>
@@ -272,6 +272,128 @@ function riga(stack, r, grande) {
   }
 }
 
+
+// ---------- Widget grande: più dettagli per rotativa ----------
+const GIORNI = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
+function quandoBreve(iso) {
+  const t = new Date(iso);
+  if (t.getTime() <= Date.now()) return "";
+  const oggi = new Date().toDateString() === t.toDateString();
+  return (oggi ? "" : GIORNI[t.getDay()] + " ") + hhmm(t);
+}
+// Ora dell'ultima lettura copie (HH:MM:SS) riportata alla data giusta
+function msLettura(r) {
+  if (!r.copie_ora || !r.inizio_ms) return null;
+  const [h, m, s] = String(r.copie_ora).split(":").map(Number);
+  const d = new Date(r.inizio_ms);
+  d.setHours(h, m, s || 0, 0);
+  if (d.getTime() < r.inizio_ms - 60000) d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+// Stima fine: velocità media dall'inizio stampa all'ultima lettura (fermi esclusi)
+function fineStimata(r) {
+  const L = msLettura(r);
+  if (!L || !(r.copie > 0) || !(r.target > r.copie)) return null;
+  const ms = L - r.inizio_ms - (r.fermi_sec || 0) * 1000;
+  if (ms < 10 * 60000) return null;
+  const fine = L + ((r.target - r.copie) / r.copie) * ms;
+  return fine > Date.now() - 10 * 60000 ? new Date(fine) : null;
+}
+function barra(frac, colore, larg) {
+  const c = new DrawContext();
+  c.size = new Size(larg, 6);
+  c.opaque = false;
+  c.respectScreenScale = true;
+  const fondo = new Path();
+  fondo.addRoundedRect(new Rect(0, 0, larg, 6), 3, 3);
+  c.addPath(fondo);
+  c.setFillColor(new Color("#8e8e93", 0.3));
+  c.fillPath();
+  const w = Math.max(6, Math.min(1, frac) * larg);
+  const pieno = new Path();
+  pieno.addRoundedRect(new Rect(0, 0, w, 6), 3, 3);
+  c.addPath(pieno);
+  c.setFillColor(colore);
+  c.fillPath();
+  return c.getImage();
+}
+function testo(stack, txt, size, col, righe) {
+  const t = stack.addText(txt);
+  t.font = Font.systemFont(size);
+  t.textColor = col || TESTO2;
+  t.lineLimit = righe || 1;
+  t.minimumScaleFactor = 0.7;
+  return t;
+}
+function rigaGrande(stack, r) {
+  const top = stack.addStack();
+  top.centerAlignContent();
+  const sym = SFSymbol.named(ICONA[r.stato] || "circle");
+  const img = top.addImage(sym.image);
+  img.imageSize = new Size(16, 16);
+  img.tintColor = COLORE[r.stato];
+  top.addSpacer(5);
+  const n = top.addText(r.nome);
+  n.font = Font.semiboldSystemFont(16);
+  n.textColor = TESTO;
+  if (r.stato !== "libera") {
+    top.addSpacer(8);
+    const c = top.addText(breve(r.commessa) + " · " + (r.segnatura || "") + (r.pagine ? " · " + r.pagine : ""));
+    c.font = Font.mediumSystemFont(14);
+    c.textColor = TESTO;
+    c.lineLimit = 1;
+    c.minimumScaleFactor = 0.7;
+  }
+  top.addSpacer();
+  const st = top.addText(ETICHETTA[r.stato] || r.stato);
+  st.font = Font.mediumSystemFont(14);
+  st.textColor = COLORE[r.stato];
+
+  if (r.stato !== "libera") {
+    if (r.target > 0) {
+      stack.addSpacer(4);
+      const b = stack.addImage(barra(r.copie / r.target, COLORE[r.stato], 300));
+      b.imageSize = new Size(300, 6);
+      stack.addSpacer(3);
+      if (r.copie > 0) {
+        testo(stack, num(r.copie) + " / " + num(r.target) + " copie · " + Math.round((r.copie / r.target) * 100) + "%" +
+          (r.copie_ora ? " · lettura " + String(r.copie_ora).slice(0, 5) : ""), 13);
+      } else {
+        testo(stack, "tiratura " + num(r.target) + " · nessuna lettura copie", 13);
+      }
+    }
+    let riga2 = "";
+    if (r.stato === "stampa") {
+      riga2 = "in stampa dalle " + (r.inizio_ms ? hhmm(new Date(r.inizio_ms)) : "?") +
+        (r.avv_sec ? " · avviamento " + durata(Date.now() - r.avv_sec * 1000) : "");
+      const f = fineStimata(r);
+      if (f) riga2 += " · fine stimata ~" + hhmm(f);
+    } else if (r.stato === "avviamento") {
+      riga2 = "avviamento dalle " + (r.avvio_ms ? hhmm(new Date(r.avvio_ms)) + " (da " + durata(r.avvio_ms) + ")" : "?");
+    } else if (r.stato === "fermo") {
+      riga2 = "fermo da " + (r.fermo_inizio_ms ? durata(r.fermo_inizio_ms) : "?") + (r.fermo_motivo ? " · " + r.fermo_motivo : "");
+    } else if (r.stato === "pausa") {
+      riga2 = "pausa turno";
+    }
+    if (riga2) testo(stack, riga2, 13);
+    testo(stack, "scarti " + num(r.scarti || 0) + " · fermi " + (r.fermi_n || 0) +
+      (r.fermi_sec ? " (" + Math.round(r.fermi_sec / 60) + " min)" : ""), 13);
+  }
+  if (r.oggi) {
+    testo(stack, "oggi chiuse: " + r.oggi.segnature + " segnature · " + num(r.oggi.copie) + " copie" +
+      (r.oggi.fermi_n ? " · fermi " + r.oggi.fermi_n : ""), 13);
+  }
+  const pr = r.prossimi || (r.prossimo ? [r.prossimo] : []);
+  if (pr.length) {
+    testo(stack, "prossime: " + pr.map((p) => {
+      const q = quandoBreve(p.inizio_previsto);
+      return breve(p.commessa) + " " + (p.segnatura || "").replace(" segnatura", "") + (q ? " (" + q + ")" : "");
+    }).join(" · "), 13, TESTO2, 2);
+  } else if (r.stato === "libera") {
+    testo(stack, "nessun lavoro in programma", 13);
+  }
+}
+
 function widgetHome(d, famiglia) {
   const w = new ListWidget();
   w.backgroundColor = SFONDO;
@@ -325,10 +447,11 @@ function widgetHome(d, famiglia) {
     return w;
   }
 
-  const grande = famiglia === "large";
+  const grande = famiglia === "large" || famiglia === "extraLarge";
   d.rotative.forEach((r, i) => {
     if (i > 0) w.addSpacer(grande ? 12 : 5);
-    riga(w, r, grande);
+    if (grande) rigaGrande(w, r);
+    else riga(w, r, false);
   });
   w.addSpacer();
   return w;
