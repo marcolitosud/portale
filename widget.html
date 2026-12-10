@@ -380,7 +380,7 @@ function rigaGrande(stack, r) {
       (r.fermi_sec ? " (" + Math.round(r.fermi_sec / 60) + " min)" : ""), 13);
   }
   if (r.oggi) {
-    testo(stack, "oggi chiuse: " + r.oggi.segnature + " segnature · " + num(r.oggi.copie) + " copie" +
+    testo(stack, "oggi stampate: " + r.oggi.segnature + " segnature · " + num(r.oggi.copie) + " copie" +
       (r.oggi.fermi_n ? " · fermi " + r.oggi.fermi_n : ""), 13);
   }
   const pr = r.prossimi || (r.prossimo ? [r.prossimo] : []);
