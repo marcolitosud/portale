@@ -19,7 +19,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
 <meta name="theme-color" content="#1E3A5F"/>
-<title>Widget rotative — Effe Printing</title>
+<title>Widget — Effe Printing</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
 <link rel="stylesheet" href="common.css"/>
 <style>
@@ -66,6 +66,10 @@ h3{font-size:13px;font-weight:600;margin:14px 0 2px;color:var(--ink)}
 .pill{font-size:11px;padding:2px 8px;border-radius:20px;background:var(--greens);color:var(--green);margin-left:6px;font-weight:500}
 .acc.off .pill{background:var(--paper2);color:var(--ink3)}
 .vuoto{font-size:13px;color:var(--ink3)}
+.pill.fv{background:var(--ambers);color:var(--amber)}
+.seg{display:inline-flex;background:var(--paper2);border-radius:10px;padding:3px;margin-bottom:10px}
+.seg button{border:none;background:none;padding:7px 14px;border-radius:8px;font-size:13px;font-family:var(--sans);color:var(--ink2);cursor:pointer}
+.seg button.on{background:white;color:var(--g);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:white;padding:10px 18px;border-radius:30px;font-size:13px;z-index:100;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
 .toast.error{background:var(--red)}
@@ -73,12 +77,12 @@ h3{font-size:13px;font-weight:600;margin:14px 0 2px;color:var(--ink)}
 </head>
 <body>
 <header>
-  <div class="logo"><div class="ic">EP</div>Widget rotative</div>
+  <div class="logo"><div class="ic">EP</div>Widget</div>
   <a href="index.html" class="back">← Portale</a>
 </header>
 <main>
-  <h1>Widget stato rotative</h1>
-  <p class="lead">Un widget per iPhone (e per la scrivania del Mac collegato allo stesso iPhone) che mostra cosa stanno stampando le rotative, i fermi e il prossimo lavoro in programma. È facoltativo: si attiva solo per chi lo vuole, con un codice personale che si può disattivare in qualsiasi momento.</p>
+  <h1>Widget per iPhone e Mac</h1>
+  <p class="lead">Widget per iPhone (e per la scrivania del Mac collegato allo stesso iPhone). <strong>Rotative</strong>: cosa stanno stampando, i fermi e il prossimo lavoro in programma. <strong>Fotovoltaico</strong>: potenza attuale e produzione dell'impianto di Oricola. Sono facoltativi: si attivano solo per chi li vuole, con un codice personale che si può disattivare in qualsiasi momento. Il widget fotovoltaico funziona solo con i codici abilitati dall'amministratore.</p>
 
   <div class="card">
     <h2><span class="num">1</span>Attiva il widget</h2>
@@ -89,7 +93,11 @@ h3{font-size:13px;font-weight:600;margin:14px 0 2px;color:var(--ink)}
     </div>
     <div class="err" id="err"></div>
     <div id="nuovo">
-      <div class="avviso">Il codice è dentro lo script qui sotto e <strong>si vede solo adesso</strong>: copialo e incollalo subito in Scriptable (punto 2). Se lo perdi, disattivalo e creane uno nuovo.</div>
+      <div class="avviso">Il codice è dentro gli script qui sotto e <strong>si vede solo adesso</strong>: copia e incolla subito in Scriptable lo script che ti serve (punto 2), o entrambi. Se lo perdi, disattivalo e creane uno nuovo.</div>
+      <div class="seg" id="seg">
+        <button type="button" class="on" data-tpl="tpl">Rotative</button>
+        <button type="button" data-tpl="tpl-fv">Fotovoltaico</button>
+      </div>
       <textarea id="script" readonly></textarea>
       <div class="row" style="margin-top:10px">
         <button class="btn" id="copia">Copia script</button>
@@ -102,10 +110,10 @@ h3{font-size:13px;font-weight:600;margin:14px 0 2px;color:var(--ink)}
     <h2><span class="num">2</span>Installa sull'iPhone</h2>
     <ol class="steps">
       <li>Installa l'app gratuita <a href="https://apps.apple.com/app/id1405459188" target="_blank" rel="noopener">Scriptable</a>.</li>
-      <li>Apri Scriptable, tocca <strong>+</strong>, incolla lo script, tocca il titolo in alto e chiamalo <strong>Rotative</strong>. Tocca ▶ per una prova.</li>
+      <li>Apri Scriptable, tocca <strong>+</strong>, incolla lo script, tocca il titolo in alto e chiamalo <strong>Rotative</strong> (o <strong>Fotovoltaico</strong>). Tocca ▶ per una prova. Per avere entrambi i widget ripeti con l'altro script.</li>
       <li>Sulla schermata Home tieni premuto, tocca <strong>Modifica → Aggiungi widget</strong>, scegli <strong>Scriptable</strong> e la misura (consigliata: media).</li>
-      <li>Tieni premuto il widget → <strong>Modifica widget</strong> → Script: <strong>Rotative</strong>.</li>
-      <li>Schermata di blocco (facoltativo): tieni premuto il blocco schermo → <strong>Personalizza</strong> → aggiungi un widget Scriptable rettangolare con lo stesso script. Nel campo <strong>Parameter</strong> lascia vuoto per vedere entrambe le rotative, oppure scrivi <strong>1</strong> o <strong>2</strong> per un widget dedicato a una sola rotativa, con più dettagli (puoi metterne due affiancati).</li>
+      <li>Tieni premuto il widget → <strong>Modifica widget</strong> → Script: <strong>Rotative</strong> (o <strong>Fotovoltaico</strong>).</li>
+      <li>Schermata di blocco (facoltativo): tieni premuto il blocco schermo → <strong>Personalizza</strong> → aggiungi un widget Scriptable rettangolare con lo stesso script. Nel campo <strong>Parameter</strong> lascia vuoto per vedere entrambe le rotative, oppure scrivi <strong>1</strong> o <strong>2</strong> per un widget dedicato a una sola rotativa, con più dettagli (puoi metterne due affiancati). Il fotovoltaico ha anche il formato tondo, con la potenza e un anello che indica la percentuale della potenza di picco.</li>
     </ol>
     <h3>Sul Mac</h3>
     <ol class="steps">
@@ -398,9 +406,303 @@ if (config.runsInWidget) Script.setWidget(w);
 else await w.presentMedium();
 Script.complete();
 </script>
+<script type="text/plain" id="tpl-fv">// Effe Printing — widget impianto fotovoltaico Oricola (Scriptable)
+// Formati: piccolo, medio, grande (Home e Mac), rettangolare, circolare e in linea (blocco schermo).
+// Il codice personale si attiva e si revoca dal portale (pagina Widget) e va abilitato al fotovoltaico.
+const CODICE = "__CODICE__";
+const API = "https://pkxeljiuqbtsyfgbdbfb.supabase.co/functions/v1/widget-fv";
+const PORTALE = "https://marcolitosud.github.io/portale/energia.html";
+const LOGO_URL = "https://marcolitosud.github.io/portale/widget-logo.png";
+const AGGIORNA_MIN = 15; // richiesta a iOS (iOS decide, di solito 15–60 min); il kiosk si aggiorna ogni ~30 min
+const VECCHIO_MIN = 60;  // oltre questo ritardo l'ora del dato diventa arancione
+
+const fm = FileManager.local();
+const CACHE = fm.joinPath(fm.documentsDirectory(), "effe-fv-cache.json");
+const LOGO_FILE = fm.joinPath(fm.documentsDirectory(), "effe-rotative-logo.png");
+
+const SOLE = new Color("#ff9f0a");
+const VERDE = new Color("#30d158");
+const ROSSO = new Color("#ff453a");
+const TESTO = Color.dynamic(new Color("#111111"), Color.white());
+const TESTO2 = Color.dynamic(new Color("#555555"), new Color("#c7c7cc"));
+// DrawContext non gestisce i colori chiaro/scuro: nei grafici si usano grigi che si leggono su entrambi
+const GRIGLIA = new Color("#8e8e93", 0.35);
+const GRIGIO = new Color("#8e8e93");
+const SFONDO = Color.dynamic(new Color("#f2f2f7"), new Color("#1c1c1e"));
+
+const p2 = (n) => String(n).padStart(2, "0");
+const hhmm = (d) => p2(d.getHours()) + ":" + p2(d.getMinutes());
+const num = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+const dec = (n, c) => n.toFixed(c).replace(".", ",");
+const mwh = (kwh) => kwh == null ? "–" : (kwh >= 100000 ? num(kwh / 1000) : dec(kwh / 1000, kwh >= 10000 ? 1 : 2)) + " MWh";
+const GG = ["D", "L", "M", "M", "G", "V", "S"];
+
+async function caricaLogo() {
+  try {
+    if (fm.fileExists(LOGO_FILE)) return fm.readImage(LOGO_FILE);
+    const img = await new Request(LOGO_URL).loadImage();
+    fm.writeImage(LOGO_FILE, img);
+    return img;
+  } catch (e) { return null; }
+}
+
+async function carica() {
+  const req = new Request(API);
+  req.headers = { "x-widget-token": CODICE };
+  req.timeoutInterval = 15;
+  try {
+    const d = await req.loadJSON();
+    const st = req.response.statusCode;
+    if (st === 401) return { errore: "Codice non valido o disattivato" };
+    if (st === 403) return { errore: "Codice non abilitato al fotovoltaico" };
+    if (d.potenza_kw == null) throw new Error(d.errore || "risposta inattesa");
+    fm.writeString(CACHE, JSON.stringify(d));
+    return d;
+  } catch (e) {
+    if (fm.fileExists(CACHE)) {
+      const d = JSON.parse(fm.readString(CACHE));
+      d.daCache = true;
+      return d;
+    }
+    return { errore: "Portale non raggiungibile" };
+  }
+}
+
+// Ora del dato FV (non dell'interrogazione): arancione se troppo vecchio
+function oraDato(d) {
+  const t = new Date(d.lettura);
+  const vecchio = Date.now() - t.getTime() > VECCHIO_MIN * 60000;
+  return { txt: "dato " + hhmm(t), colore: vecchio ? SOLE : TESTO2 };
+}
+
+// Confronto con ieri alla stessa ora
+function vsIeri(d) {
+  if (!d.ieri_stessa_ora_kwh || d.oggi_kwh <= 0) return null;
+  const v = Math.round((d.oggi_kwh / d.ieri_stessa_ora_kwh - 1) * 100);
+  return { txt: (v >= 0 ? "+" : "") + v + "% vs ieri", colore: v >= 0 ? VERDE : ROSSO };
+}
+
+// Curva della potenza di oggi (area), finestra minima 06:00–18:00
+function curva(d, w, h) {
+  const ctx = new DrawContext();
+  ctx.size = new Size(w, h);
+  ctx.opaque = false;
+  ctx.respectScreenScale = true;
+  const pts = d.curva || [];
+  const attivi = pts.filter((p) => p[1] > 0);
+  const da = Math.min(360, attivi.length ? attivi[0][0] - 30 : 360);
+  const a = Math.max(1080, attivi.length ? attivi[attivi.length - 1][0] + 30 : 1080);
+  const max = d.kwp || 3567;
+  const X = (m) => ((m - da) / (a - da)) * w;
+  const Y = (kw) => h - 2 - (Math.min(kw, max) / max) * (h - 4);
+  // griglia: 50% e 100% della potenza di picco, mezzogiorno
+  ctx.setStrokeColor(GRIGLIA);
+  ctx.setLineWidth(0.5);
+  for (const f of [0.5, 1]) {
+    const g = new Path(); g.move(new Point(0, Y(max * f))); g.addLine(new Point(w, Y(max * f)));
+    ctx.addPath(g); ctx.strokePath();
+  }
+  const mz = new Path(); mz.move(new Point(X(720), 0)); mz.addLine(new Point(X(720), h));
+  ctx.addPath(mz); ctx.strokePath();
+  const v = pts.filter((p) => p[0] >= da);
+  if (v.length >= 2) {
+    const area = new Path();
+    area.move(new Point(X(v[0][0]), h));
+    for (const p of v) area.addLine(new Point(X(p[0]), Y(p[1])));
+    area.addLine(new Point(X(v[v.length - 1][0]), h));
+    area.closeSubpath();
+    ctx.addPath(area);
+    ctx.setFillColor(new Color("#ff9f0a", 0.3));
+    ctx.fillPath();
+    const linea = new Path();
+    linea.move(new Point(X(v[0][0]), Y(v[0][1])));
+    for (const p of v) linea.addLine(new Point(X(p[0]), Y(p[1])));
+    ctx.addPath(linea);
+    ctx.setStrokeColor(SOLE);
+    ctx.setLineWidth(2);
+    ctx.strokePath();
+    const u = v[v.length - 1];
+    ctx.setFillColor(SOLE);
+    ctx.fillEllipse(new Rect(X(u[0]) - 3, Y(u[1]) - 3, 6, 6));
+  }
+  return ctx.getImage();
+}
+
+// Barre degli ultimi 7 giorni (oggi in arancione pieno)
+function barre(d, w, h) {
+  const ctx = new DrawContext();
+  ctx.size = new Size(w, h);
+  ctx.opaque = false;
+  ctx.respectScreenScale = true;
+  const g = d.giorni || [];
+  const max = Math.max(1, ...g.map((x) => x.kwh || 0));
+  const etich = 14, val = 13, area = h - etich - val;
+  const bw = w / g.length;
+  g.forEach((x, i) => {
+    const oggi = i === g.length - 1;
+    const bh = x.kwh ? Math.max(2, (x.kwh / max) * area) : 0;
+    const left = i * bw + bw * 0.18, larg = bw * 0.64;
+    ctx.setFillColor(oggi ? SOLE : new Color("#ff9f0a", 0.45));
+    if (bh) ctx.fillRect(new Rect(left, val + area - bh, larg, bh));
+    ctx.setFont(Font.mediumSystemFont(10));
+    ctx.setTextColor(GRIGIO);
+    ctx.setTextAlignedCenter();
+    ctx.drawTextInRect(x.kwh == null ? "–" : dec(x.kwh / 1000, 1), new Rect(i * bw, val + area - bh - val, bw, val));
+    const dd = new Date(x.data + "T12:00:00");
+    ctx.setFont(oggi ? Font.semiboldSystemFont(11) : Font.systemFont(11));
+    ctx.setTextColor(oggi ? SOLE : GRIGIO);
+    ctx.drawTextInRect(oggi ? "oggi" : GG[dd.getDay()] + " " + dd.getDate(), new Rect(i * bw, h - etich, bw, etich));
+  });
+  return ctx.getImage();
+}
+
+function testo(stack, s, font, colore) {
+  const t = stack.addText(s);
+  t.font = font;
+  t.textColor = colore || TESTO;
+  t.lineLimit = 1;
+  t.minimumScaleFactor = 0.7;
+  return t;
+}
+
+function intestazione(w, d, famiglia) {
+  const head = w.addStack();
+  head.centerAlignContent();
+  if (LOGO) {
+    const li = head.addImage(LOGO);
+    li.imageSize = famiglia === "small" ? new Size(18, 18) : new Size(22, 22);
+    head.addSpacer(6);
+  }
+  testo(head, famiglia === "small" ? "FV Oricola" : "Fotovoltaico · Oricola", Font.semiboldSystemFont(15));
+  head.addSpacer();
+  if (!d.errore) {
+    const o = oraDato(d);
+    testo(head, (d.daCache ? "⚠︎ " : "") + o.txt, Font.systemFont(12), d.daCache ? SOLE : o.colore);
+  }
+}
+
+function widgetHome(d, famiglia) {
+  const w = new ListWidget();
+  w.backgroundColor = SFONDO;
+  w.url = PORTALE;
+  w.setPadding(10, 14, 10, 14);
+  intestazione(w, d, famiglia);
+  if (d.errore) {
+    w.addSpacer(8);
+    testo(w, d.errore, Font.systemFont(12), ROSSO);
+    return w;
+  }
+  w.addSpacer(famiglia === "small" ? 4 : 6);
+  const vs = vsIeri(d);
+
+  if (famiglia === "small") {
+    const r = w.addStack(); r.bottomAlignContent();
+    testo(r, num(d.potenza_kw), Font.boldRoundedSystemFont(28));
+    r.addSpacer(3);
+    testo(r, "kW", Font.mediumSystemFont(14), TESTO2);
+    testo(w, "oggi " + mwh(d.oggi_kwh), Font.mediumSystemFont(13));
+    if (vs) testo(w, vs.txt, Font.systemFont(12), vs.colore);
+    w.addSpacer();
+    const img = w.addImage(curva(d, 130, 34));
+    img.imageSize = new Size(130, 34);
+    return w;
+  }
+
+  // Medio e grande: numeri a sinistra, curva a destra
+  const corpo = w.addStack();
+  const sx = corpo.addStack();
+  sx.layoutVertically();
+  const r = sx.addStack(); r.bottomAlignContent();
+  testo(r, num(d.potenza_kw), Font.boldRoundedSystemFont(30));
+  r.addSpacer(3);
+  testo(r, "kW", Font.mediumSystemFont(15), TESTO2);
+  testo(sx, d.potenza_pct + "% di " + num(d.kwp) + " kWp", Font.systemFont(12), TESTO2);
+  sx.addSpacer(4);
+  testo(sx, "oggi " + mwh(d.oggi_kwh), Font.semiboldSystemFont(14));
+  if (vs) testo(sx, vs.txt, Font.systemFont(12), vs.colore);
+  else testo(sx, dec(d.resa_oggi || 0, 2) + " kWh/kWp", Font.systemFont(12), TESTO2);
+  corpo.addSpacer(10);
+  const img = corpo.addImage(curva(d, 160, 82));
+  img.imageSize = new Size(160, 82);
+
+  if (famiglia === "large") {
+    w.addSpacer(10);
+    const tot = w.addStack();
+    for (const [lab, val] of [["Resa oggi", dec(d.resa_oggi || 0, 2) + " kWh/kWp"], ["Mese", mwh(d.mese_kwh)], ["Anno", mwh(d.anno_kwh)]]) {
+      const c = tot.addStack(); c.layoutVertically();
+      testo(c, lab, Font.systemFont(11), TESTO2);
+      testo(c, val, Font.semiboldSystemFont(14));
+      tot.addSpacer();
+    }
+    w.addSpacer(10);
+    testo(w, "Ultimi 7 giorni (MWh)", Font.systemFont(11), TESTO2);
+    w.addSpacer(4);
+    const b = w.addImage(barre(d, 300, 110));
+    b.imageSize = new Size(300, 110);
+  }
+  w.addSpacer();
+  return w;
+}
+
+// Anello per il widget circolare: % della potenza di picco
+function anello(pct) {
+  const s = 60, ctx = new DrawContext();
+  ctx.size = new Size(s, s); ctx.opaque = false; ctx.respectScreenScale = true;
+  const c = s / 2, r = 25, n = 48;
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (i / n) * 2 * Math.PI;
+    ctx.setFillColor(i / n < pct / 100 ? Color.white() : new Color("#ffffff", 0.25));
+    ctx.fillEllipse(new Rect(c + r * Math.cos(a) - 2.2, c + r * Math.sin(a) - 2.2, 4.4, 4.4));
+  }
+  return ctx.getImage();
+}
+
+function widgetBlocco(d, famiglia) {
+  const w = new ListWidget();
+  w.url = PORTALE;
+  if (d.errore) {
+    testo(w, famiglia === "accessoryInline" ? "FV: errore" : d.errore, Font.systemFont(13));
+    return w;
+  }
+  if (famiglia === "accessoryInline") {
+    w.addText("☀︎ " + num(d.potenza_kw) + " kW · oggi " + mwh(d.oggi_kwh));
+    return w;
+  }
+  if (famiglia === "accessoryCircular") {
+    w.backgroundImage = anello(d.potenza_pct);
+    const t = w.addText(d.potenza_kw >= 1000 ? dec(d.potenza_kw / 1000, 1) : num(d.potenza_kw));
+    t.font = Font.boldRoundedSystemFont(15); t.centerAlignText(); t.minimumScaleFactor = 0.6;
+    const u = w.addText(d.potenza_kw >= 1000 ? "MW" : "kW");
+    u.font = Font.systemFont(10); u.centerAlignText();
+    return w;
+  }
+  const vs = vsIeri(d);
+  testo(w, "☀︎ FV " + num(d.potenza_kw) + " kW · " + d.potenza_pct + "%", Font.semiboldSystemFont(15));
+  testo(w, "oggi " + mwh(d.oggi_kwh) + (vs ? " · " + vs.txt : ""), Font.systemFont(14));
+  testo(w, (d.daCache ? "⚠︎ " : "") + oraDato(d).txt + " · mese " + mwh(d.mese_kwh), Font.systemFont(14));
+  return w;
+}
+
+const d = await carica();
+const LOGO = await caricaLogo();
+const famiglia = config.widgetFamily || "medium";
+const w = famiglia.startsWith("accessory") ? widgetBlocco(d, famiglia) : widgetHome(d, famiglia);
+w.refreshAfterDate = new Date(Date.now() + AGGIORNA_MIN * 60000);
+
+if (config.runsInWidget) Script.setWidget(w);
+else await w.presentMedium();
+Script.complete();
+</script>
 <script src="sb.js"></script>
 <script>
 const T = 'widget_accessi';
+let CODICE_NUOVO = '';
+let TPL_SCELTO = 'tpl';
+function mostraScript(){
+  document.getElementById('script').value = document.getElementById(TPL_SCELTO).textContent.replace('__CODICE__', CODICE_NUOVO);
+  document.querySelectorAll('#seg button').forEach(b => b.classList.toggle('on', b.dataset.tpl === TPL_SCELTO));
+}
+document.querySelectorAll('#seg button').forEach(b => b.addEventListener('click', () => { TPL_SCELTO = b.dataset.tpl; mostraScript(); }));
 
 function toast(msg, isError){
   const t = document.getElementById('toast');
@@ -437,11 +739,11 @@ async function sb(path, opt){
 async function carica(){
   const box = document.getElementById('lista');
   try{
-    const rows = await sb(T + '?select=id,nome,attivo,created_at,last_seen_at,revocato_at&order=attivo.desc,created_at.desc');
+    const rows = await sb(T + '?select=id,nome,attivo,fv,created_at,last_seen_at,revocato_at&order=attivo.desc,created_at.desc');
     if(!rows.length){ box.innerHTML = '<div class="vuoto">Nessun codice creato finora.</div>'; return; }
     box.innerHTML = rows.map(r =>
       '<div class="acc' + (r.attivo ? '' : ' off') + '">' +
-        '<div><div class="nome">' + esc(r.nome) + '<span class="pill">' + (r.attivo ? 'attivo' : 'disattivato') + '</span></div>' +
+        '<div><div class="nome">' + esc(r.nome) + '<span class="pill">' + (r.attivo ? 'attivo' : 'disattivato') + '</span>' + (r.attivo && r.fv ? '<span class="pill fv">+ fotovoltaico</span>' : '') + '</div>' +
         '<div class="meta">creato ' + quando(r.created_at) + ' · ultimo uso ' + quando(r.last_seen_at) +
           (r.revocato_at ? ' · disattivato ' + quando(r.revocato_at) : '') + '</div></div>' +
         (r.attivo ? '<button class="btn danger" data-id="' + r.id + '">Disattiva</button>' : '') +
@@ -476,8 +778,9 @@ document.getElementById('crea').addEventListener('click', async () => {
     const codice = nuovoCodice();
     await sb(T, {method:'POST', headers:{'Prefer':'return=minimal'},
       body: JSON.stringify({nome: nome, token_hash: await sha256(codice)})});
-    const tpl = document.getElementById('tpl').textContent;
-    document.getElementById('script').value = tpl.replace('__CODICE__', codice);
+    CODICE_NUOVO = codice;
+    TPL_SCELTO = 'tpl';
+    mostraScript();
     document.getElementById('nuovo').style.display = 'block';
     document.getElementById('nome').value = '';
     toast('Codice creato');
@@ -490,13 +793,13 @@ document.getElementById('copia').addEventListener('click', async () => {
   const ta = document.getElementById('script');
   try{ await navigator.clipboard.writeText(ta.value); }
   catch(_){ ta.select(); document.execCommand('copy'); }
-  toast('Script copiato');
+  toast('Script ' + (TPL_SCELTO === 'tpl' ? 'Rotative' : 'Fotovoltaico') + ' copiato');
 });
 
 document.getElementById('condividi').addEventListener('click', async () => {
   const testo = document.getElementById('script').value;
   if(navigator.share){
-    try{ await navigator.share({title:'Widget rotative', text: testo}); }catch(_){}
+    try{ await navigator.share({title: TPL_SCELTO === 'tpl' ? 'Widget rotative' : 'Widget fotovoltaico', text: testo}); }catch(_){}
   }else{
     toast('Condivisione non disponibile: usa Copia script', true);
   }
