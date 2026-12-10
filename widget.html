@@ -408,7 +408,7 @@ Script.complete();
 </script>
 <script type="text/plain" id="tpl-fv">// Effe Printing — widget impianto fotovoltaico Oricola (Scriptable)
 // Formati: piccolo, medio, grande (Home e Mac), rettangolare, circolare e in linea (blocco schermo).
-// Grafico: produzione di oggi sovrapposta al prezzo MGP CSUD orario. Ricavo stimato = produzione × prezzo orario.
+// Grafico: produzione oraria di oggi (torri) con il prezzo MGP CSUD orario (curva). Ricavo stimato = produzione × prezzo orario.
 // Il codice personale si attiva e si revoca dal portale (pagina Widget) e va abilitato al fotovoltaico.
 const CODICE = "__CODICE__";
 const API = "https://pkxeljiuqbtsyfgbdbfb.supabase.co/functions/v1/widget-fv";
@@ -429,7 +429,8 @@ const TESTO2 = Color.dynamic(new Color("#555555"), new Color("#c7c7cc"));
 // DrawContext non gestisce i colori chiaro/scuro: nei grafici si usano grigi che si leggono su entrambi
 const GRIGLIA = new Color("#8e8e93", 0.35);
 const GRIGIO = new Color("#8e8e93");
-const PREZZO = new Color("#0a84ff");
+const PREZZO = new Color("#f0a030");  // prezzo: arancione, come energia.html
+const BARRE = new Color("#6e78d9");   // produzione oraria: blu-viola, come energia.html
 const SFONDO = Color.dynamic(new Color("#f2f2f7"), new Color("#1c1c1e"));
 
 const p2 = (n) => String(n).padStart(2, "0");
@@ -485,88 +486,84 @@ function vsIeri(d) {
   return { txt: (v >= 0 ? "+" : "") + v + "% vs ieri", colore: v >= 0 ? VERDE : ROSSO };
 }
 
-// Grafico di oggi: area arancione = potenza FV (kW), linea blu a gradini = prezzo MGP CSUD orario (€/MWh).
-// Le due grandezze hanno scale proprie: potenza a sinistra, prezzo a destra.
+// Grafico di oggi: torri = energia prodotta in ogni ora (kWh), linea morbida con punti = prezzo MGP CSUD (€/MWh).
+// Ogni ora sta nella sua fascia reale (la torre "12" è l'energia tra le 12 e le 13; il punto del prezzo è a metà fascia).
+// Scale proprie: kWh a sinistra, €/MWh a destra, entrambe da 0.
 function grafico(d, w, h, assi) {
   const ctx = new DrawContext();
   ctx.size = new Size(w, h);
   ctx.opaque = false;
   ctx.respectScreenScale = true;
-  const pts = d.curva || [];
-  const attivi = pts.filter((p) => p[1] > 0);
+  const kwh = d.orario_kwh || Array(24).fill(0);
+  const prod = kwh.map((v, o) => (v > 0 ? o : -1)).filter((o) => o >= 0);
   // finestra: almeno 06–20, allargata se si produce prima/dopo (estate)
-  const da = Math.min(360, attivi.length ? Math.floor((attivi[0][0] - 30) / 60) * 60 : 360);
-  const a = Math.max(1200, attivi.length ? Math.ceil((attivi[attivi.length - 1][0] + 30) / 60) * 60 : 1200);
+  const oDa = Math.min(6, prod.length ? prod[0] : 6);
+  const oA = Math.max(20, prod.length ? prod[prod.length - 1] + 1 : 20);
   const L = assi ? 40 : 0, R = assi ? 26 : 0, T = 6, B = assi ? 14 : 2;
   const gw = w - L - R, gh = h - T - B;
-  const X = (m) => L + ((m - da) / (a - da)) * gw;
-  const picco = Math.max(0, ...pts.map((p) => p[1]));
-  const maxKw = Math.max(picco * 1.15, (d.kwp || 3567) * 0.2);
-  const Yk = (kw) => T + gh - (Math.min(kw, maxKw) / maxKw) * gh;
-  const ore = [];
-  for (let o = Math.floor(da / 60); o < Math.ceil(a / 60); o++) if (d.prezzi && d.prezzi[o] != null) ore.push(o);
-  const pv = ore.map((o) => d.prezzi[o]);
-  const pMin = pv.length ? Math.min(...pv) : 0, pMax = pv.length ? Math.max(...pv) : 1;
-  // scala del prezzo da 0 (come energia.html), così le oscillazioni non sembrano più grandi di quanto sono
-  const pTop = Math.max(pMax * 1.1, 1);
+  const slot = gw / (oA - oDa);
+  const X = (ore) => L + (ore - oDa) * slot;     // ore decimali (12.5 = 12:30)
+  const picco = Math.max(0, ...kwh);
+  const maxK = Math.max(picco * 1.15, (d.kwp || 3567) * 0.25);
+  const Yk = (v) => T + gh - (Math.min(v, maxK) / maxK) * gh;
+  const pts = [];
+  for (let o = oDa; o < oA; o++) if (d.prezzi && d.prezzi[o] != null) pts.push([X(o + 0.5), d.prezzi[o]]);
+  const pMax = pts.length ? Math.max(...pts.map((p) => p[1])) : 1;
+  const pTop = Math.max(pMax * 1.15, 1);
   const Yp = (e) => T + gh - (Math.max(e, 0) / pTop) * gh;
 
+  // griglia
   ctx.setStrokeColor(GRIGLIA);
   ctx.setLineWidth(0.5);
-  const base = new Path(); base.move(new Point(L, T + gh)); base.addLine(new Point(L + gw, T + gh));
-  ctx.addPath(base); ctx.strokePath();
+  for (const f of assi ? [0, 0.5, 1] : [0]) {
+    const y = T + gh - f * gh;
+    const g = new Path(); g.move(new Point(L, y)); g.addLine(new Point(L + gw, y));
+    ctx.addPath(g); ctx.strokePath();
+  }
   if (assi) {
     ctx.setFont(Font.systemFont(9));
     ctx.setTextColor(GRIGIO);
     ctx.setTextAlignedCenter();
-    for (let o = Math.ceil(da / 180) * 3; o * 60 <= a; o += 3) {
-      const x = X(o * 60);
-      const g = new Path(); g.move(new Point(x, T)); g.addLine(new Point(x, T + gh));
-      ctx.addPath(g); ctx.strokePath();
-      ctx.drawTextInRect(String(o), new Rect(x - 12, T + gh + 2, 24, 11));
+    for (let o = Math.ceil(oDa / 3) * 3; o <= oA; o += 3) ctx.drawTextInRect(String(o), new Rect(X(o) - 12, T + gh + 2, 24, 11));
+  }
+
+  // torri della produzione (l'ora in corso, ancora incompleta, più chiara)
+  const oraAdesso = new Date().getHours();
+  for (let o = oDa; o < oA; o++) {
+    const v = kwh[o] || 0;
+    if (v <= 0) continue;
+    const bw = slot * 0.72, x = X(o) + (slot - bw) / 2, y = Yk(v);
+    ctx.setFillColor(new Color("#6e78d9", o === oraAdesso ? 0.4 : 0.85));
+    ctx.fillRect(new Rect(x, y, bw, T + gh - y));
+  }
+
+  // prezzo: curva morbida (Catmull-Rom) con un punto per ora
+  if (pts.length >= 2) {
+    const P = pts.map((p) => new Point(p[0], Yp(p[1])));
+    const c = new Path();
+    c.move(P[0]);
+    for (let i = 0; i < P.length - 1; i++) {
+      const p0 = P[Math.max(i - 1, 0)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(i + 2, P.length - 1)];
+      c.addCurve(p2,
+        new Point(p1.x + (p2.x - p0.x) / 6, p1.y + (p2.y - p0.y) / 6),
+        new Point(p2.x - (p3.x - p1.x) / 6, p2.y - (p3.y - p1.y) / 6));
     }
-  }
-  // potenza
-  const v = pts.filter((p) => p[0] >= da);
-  if (v.length >= 2) {
-    const area = new Path();
-    area.move(new Point(X(v[0][0]), T + gh));
-    for (const p of v) area.addLine(new Point(X(p[0]), Yk(p[1])));
-    area.addLine(new Point(X(v[v.length - 1][0]), T + gh));
-    area.closeSubpath();
-    ctx.addPath(area);
-    ctx.setFillColor(new Color("#ff9f0a", 0.3));
-    ctx.fillPath();
-    const linea = new Path();
-    linea.move(new Point(X(v[0][0]), Yk(v[0][1])));
-    for (const p of v) linea.addLine(new Point(X(p[0]), Yk(p[1])));
-    ctx.addPath(linea);
-    ctx.setStrokeColor(SOLE);
-    ctx.setLineWidth(2);
-    ctx.strokePath();
-    const u = v[v.length - 1];
-    ctx.setFillColor(SOLE);
-    ctx.fillEllipse(new Rect(X(u[0]) - 3, Yk(u[1]) - 3, 6, 6));
-  }
-  // prezzo
-  if (ore.length) {
-    const pp = new Path();
-    ore.forEach((o, i) => {
-      const y = Yp(d.prezzi[o]);
-      if (i === 0) pp.move(new Point(X(o * 60), y)); else pp.addLine(new Point(X(o * 60), y));
-      pp.addLine(new Point(X(Math.min((o + 1) * 60, a)), y));
-    });
-    ctx.addPath(pp);
+    ctx.addPath(c);
     ctx.setStrokeColor(PREZZO);
-    ctx.setLineWidth(1.5);
+    ctx.setLineWidth(assi ? 2 : 1.5);
     ctx.strokePath();
+    const r = assi ? 2.4 : 1.6;
+    ctx.setFillColor(PREZZO);
+    for (const p of P) ctx.fillEllipse(new Rect(p.x - r, p.y - r, 2 * r, 2 * r));
   }
+
   if (assi) {
     ctx.setFont(Font.systemFont(9));
-    ctx.setTextColor(SOLE);
     ctx.setTextAlignedRight();
-    if (picco > 0) ctx.drawTextInRect(picco >= 1000 ? dec(picco / 1000, 1) + " MW" : num(picco) + " kW", new Rect(0, Yk(picco) - 6, L - 3, 11));
-    if (pv.length) {
+    ctx.setTextColor(BARRE);
+    if (picco > 0) ctx.drawTextInRect(num(picco), new Rect(0, Yk(picco) - 6, L - 4, 11));
+    ctx.drawTextInRect("0", new Rect(0, T + gh - 8, L - 4, 11));
+    if (pts.length) {
       ctx.setTextColor(PREZZO);
       ctx.setTextAlignedLeft();
       ctx.drawTextInRect(num(pMax), new Rect(L + gw + 3, Yp(pMax) - 6, R - 3, 11));
@@ -615,10 +612,10 @@ const det = (r, conMwh) => !r || !r.kwh ? "" : (conMwh ? mwh(r.kwh) + " · " : "
 function legenda(w) {
   const l = w.addStack();
   l.centerAlignContent();
-  testo(l, "━ ", Font.boldSystemFont(10), SOLE);
-  testo(l, "produzione kW", Font.systemFont(10), TESTO2);
+  testo(l, "▮ ", Font.boldSystemFont(10), BARRE);
+  testo(l, "produzione kWh/ora", Font.systemFont(10), TESTO2);
   l.addSpacer(10);
-  testo(l, "━ ", Font.boldSystemFont(10), PREZZO);
+  testo(l, "━● ", Font.boldSystemFont(10), PREZZO);
   testo(l, "prezzo MGP CSUD €/MWh", Font.systemFont(10), TESTO2);
   l.addSpacer();
 }
