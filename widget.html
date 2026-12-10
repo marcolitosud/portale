@@ -82,7 +82,7 @@ h3{font-size:13px;font-weight:600;margin:14px 0 2px;color:var(--ink)}
 </header>
 <main>
   <h1>Widget per iPhone e Mac</h1>
-  <p class="lead">Widget per iPhone (e per la scrivania del Mac collegato allo stesso iPhone). <strong>Rotative</strong>: cosa stanno stampando, i fermi e il prossimo lavoro in programma. <strong>Fotovoltaico</strong>: potenza attuale e produzione dell'impianto di Oricola. Sono facoltativi: si attivano solo per chi li vuole, con un codice personale che si può disattivare in qualsiasi momento. Il widget fotovoltaico funziona solo con i codici abilitati dall'amministratore.</p>
+  <p class="lead">Widget per iPhone (e per la scrivania del Mac collegato allo stesso iPhone). <strong>Rotative</strong>: cosa stanno stampando, i fermi e il prossimo lavoro in programma. <strong>Fotovoltaico</strong>: produzione dell'impianto di Oricola sovrapposta al prezzo orario dell'energia, e ricavo stimato di oggi, ieri, del mese in corso e del mese precedente. Sono facoltativi: si attivano solo per chi li vuole, con un codice personale che si può disattivare in qualsiasi momento. Il widget fotovoltaico funziona solo con i codici abilitati dall'amministratore.</p>
 
   <div class="card">
     <h2><span class="num">1</span>Attiva il widget</h2>
@@ -408,6 +408,7 @@ Script.complete();
 </script>
 <script type="text/plain" id="tpl-fv">// Effe Printing — widget impianto fotovoltaico Oricola (Scriptable)
 // Formati: piccolo, medio, grande (Home e Mac), rettangolare, circolare e in linea (blocco schermo).
+// Grafico: produzione di oggi sovrapposta al prezzo MGP CSUD orario. Ricavo stimato = produzione × prezzo orario.
 // Il codice personale si attiva e si revoca dal portale (pagina Widget) e va abilitato al fotovoltaico.
 const CODICE = "__CODICE__";
 const API = "https://pkxeljiuqbtsyfgbdbfb.supabase.co/functions/v1/widget-fv";
@@ -428,6 +429,7 @@ const TESTO2 = Color.dynamic(new Color("#555555"), new Color("#c7c7cc"));
 // DrawContext non gestisce i colori chiaro/scuro: nei grafici si usano grigi che si leggono su entrambi
 const GRIGLIA = new Color("#8e8e93", 0.35);
 const GRIGIO = new Color("#8e8e93");
+const PREZZO = new Color("#0a84ff");
 const SFONDO = Color.dynamic(new Color("#f2f2f7"), new Color("#1c1c1e"));
 
 const p2 = (n) => String(n).padStart(2, "0");
@@ -435,7 +437,8 @@ const hhmm = (d) => p2(d.getHours()) + ":" + p2(d.getMinutes());
 const num = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 const dec = (n, c) => n.toFixed(c).replace(".", ",");
 const mwh = (kwh) => kwh == null ? "–" : (kwh >= 100000 ? num(kwh / 1000) : dec(kwh / 1000, kwh >= 10000 ? 1 : 2)) + " MWh";
-const GG = ["D", "L", "M", "M", "G", "V", "S"];
+const euro = (e) => e == null ? "–" : num(e) + " €";
+const MAIUSC = (t) => t ? t[0].toUpperCase() + t.slice(1) : "";
 
 async function caricaLogo() {
   try {
@@ -482,77 +485,93 @@ function vsIeri(d) {
   return { txt: (v >= 0 ? "+" : "") + v + "% vs ieri", colore: v >= 0 ? VERDE : ROSSO };
 }
 
-// Curva della potenza di oggi (area), finestra minima 06:00–18:00
-function curva(d, w, h) {
+// Grafico di oggi: area arancione = potenza FV (kW), linea blu a gradini = prezzo MGP CSUD orario (€/MWh).
+// Le due grandezze hanno scale proprie: potenza a sinistra, prezzo a destra.
+function grafico(d, w, h, assi) {
   const ctx = new DrawContext();
   ctx.size = new Size(w, h);
   ctx.opaque = false;
   ctx.respectScreenScale = true;
   const pts = d.curva || [];
   const attivi = pts.filter((p) => p[1] > 0);
-  const da = Math.min(360, attivi.length ? attivi[0][0] - 30 : 360);
-  const a = Math.max(1080, attivi.length ? attivi[attivi.length - 1][0] + 30 : 1080);
-  const max = d.kwp || 3567;
-  const X = (m) => ((m - da) / (a - da)) * w;
-  const Y = (kw) => h - 2 - (Math.min(kw, max) / max) * (h - 4);
-  // griglia: 50% e 100% della potenza di picco, mezzogiorno
+  // finestra: almeno 06–20, allargata se si produce prima/dopo (estate)
+  const da = Math.min(360, attivi.length ? Math.floor((attivi[0][0] - 30) / 60) * 60 : 360);
+  const a = Math.max(1200, attivi.length ? Math.ceil((attivi[attivi.length - 1][0] + 30) / 60) * 60 : 1200);
+  const L = assi ? 40 : 0, R = assi ? 26 : 0, T = 6, B = assi ? 14 : 2;
+  const gw = w - L - R, gh = h - T - B;
+  const X = (m) => L + ((m - da) / (a - da)) * gw;
+  const picco = Math.max(0, ...pts.map((p) => p[1]));
+  const maxKw = Math.max(picco * 1.15, (d.kwp || 3567) * 0.2);
+  const Yk = (kw) => T + gh - (Math.min(kw, maxKw) / maxKw) * gh;
+  const ore = [];
+  for (let o = Math.floor(da / 60); o < Math.ceil(a / 60); o++) if (d.prezzi && d.prezzi[o] != null) ore.push(o);
+  const pv = ore.map((o) => d.prezzi[o]);
+  const pMin = pv.length ? Math.min(...pv) : 0, pMax = pv.length ? Math.max(...pv) : 1;
+  const marg = Math.max((pMax - pMin) * 0.15, 5);
+  const Yp = (e) => T + gh - ((e - (pMin - marg)) / (pMax - pMin + 2 * marg)) * gh;
+
   ctx.setStrokeColor(GRIGLIA);
   ctx.setLineWidth(0.5);
-  for (const f of [0.5, 1]) {
-    const g = new Path(); g.move(new Point(0, Y(max * f))); g.addLine(new Point(w, Y(max * f)));
-    ctx.addPath(g); ctx.strokePath();
+  const base = new Path(); base.move(new Point(L, T + gh)); base.addLine(new Point(L + gw, T + gh));
+  ctx.addPath(base); ctx.strokePath();
+  if (assi) {
+    ctx.setFont(Font.systemFont(9));
+    ctx.setTextColor(GRIGIO);
+    ctx.setTextAlignedCenter();
+    for (let o = Math.ceil(da / 180) * 3; o * 60 <= a; o += 3) {
+      const x = X(o * 60);
+      const g = new Path(); g.move(new Point(x, T)); g.addLine(new Point(x, T + gh));
+      ctx.addPath(g); ctx.strokePath();
+      ctx.drawTextInRect(String(o), new Rect(x - 12, T + gh + 2, 24, 11));
+    }
   }
-  const mz = new Path(); mz.move(new Point(X(720), 0)); mz.addLine(new Point(X(720), h));
-  ctx.addPath(mz); ctx.strokePath();
+  // potenza
   const v = pts.filter((p) => p[0] >= da);
   if (v.length >= 2) {
     const area = new Path();
-    area.move(new Point(X(v[0][0]), h));
-    for (const p of v) area.addLine(new Point(X(p[0]), Y(p[1])));
-    area.addLine(new Point(X(v[v.length - 1][0]), h));
+    area.move(new Point(X(v[0][0]), T + gh));
+    for (const p of v) area.addLine(new Point(X(p[0]), Yk(p[1])));
+    area.addLine(new Point(X(v[v.length - 1][0]), T + gh));
     area.closeSubpath();
     ctx.addPath(area);
     ctx.setFillColor(new Color("#ff9f0a", 0.3));
     ctx.fillPath();
     const linea = new Path();
-    linea.move(new Point(X(v[0][0]), Y(v[0][1])));
-    for (const p of v) linea.addLine(new Point(X(p[0]), Y(p[1])));
+    linea.move(new Point(X(v[0][0]), Yk(v[0][1])));
+    for (const p of v) linea.addLine(new Point(X(p[0]), Yk(p[1])));
     ctx.addPath(linea);
     ctx.setStrokeColor(SOLE);
     ctx.setLineWidth(2);
     ctx.strokePath();
     const u = v[v.length - 1];
     ctx.setFillColor(SOLE);
-    ctx.fillEllipse(new Rect(X(u[0]) - 3, Y(u[1]) - 3, 6, 6));
+    ctx.fillEllipse(new Rect(X(u[0]) - 3, Yk(u[1]) - 3, 6, 6));
   }
-  return ctx.getImage();
-}
-
-// Barre degli ultimi 7 giorni (oggi in arancione pieno)
-function barre(d, w, h) {
-  const ctx = new DrawContext();
-  ctx.size = new Size(w, h);
-  ctx.opaque = false;
-  ctx.respectScreenScale = true;
-  const g = d.giorni || [];
-  const max = Math.max(1, ...g.map((x) => x.kwh || 0));
-  const etich = 14, val = 13, area = h - etich - val;
-  const bw = w / g.length;
-  g.forEach((x, i) => {
-    const oggi = i === g.length - 1;
-    const bh = x.kwh ? Math.max(2, (x.kwh / max) * area) : 0;
-    const left = i * bw + bw * 0.18, larg = bw * 0.64;
-    ctx.setFillColor(oggi ? SOLE : new Color("#ff9f0a", 0.45));
-    if (bh) ctx.fillRect(new Rect(left, val + area - bh, larg, bh));
-    ctx.setFont(Font.mediumSystemFont(10));
-    ctx.setTextColor(GRIGIO);
-    ctx.setTextAlignedCenter();
-    ctx.drawTextInRect(x.kwh == null ? "–" : dec(x.kwh / 1000, 1), new Rect(i * bw, val + area - bh - val, bw, val));
-    const dd = new Date(x.data + "T12:00:00");
-    ctx.setFont(oggi ? Font.semiboldSystemFont(11) : Font.systemFont(11));
-    ctx.setTextColor(oggi ? SOLE : GRIGIO);
-    ctx.drawTextInRect(oggi ? "oggi" : GG[dd.getDay()] + " " + dd.getDate(), new Rect(i * bw, h - etich, bw, etich));
-  });
+  // prezzo
+  if (ore.length) {
+    const pp = new Path();
+    ore.forEach((o, i) => {
+      const y = Yp(d.prezzi[o]);
+      if (i === 0) pp.move(new Point(X(o * 60), y)); else pp.addLine(new Point(X(o * 60), y));
+      pp.addLine(new Point(X(Math.min((o + 1) * 60, a)), y));
+    });
+    ctx.addPath(pp);
+    ctx.setStrokeColor(PREZZO);
+    ctx.setLineWidth(1.5);
+    ctx.strokePath();
+  }
+  if (assi) {
+    ctx.setFont(Font.systemFont(9));
+    ctx.setTextColor(SOLE);
+    ctx.setTextAlignedRight();
+    if (picco > 0) ctx.drawTextInRect(picco >= 1000 ? dec(picco / 1000, 1) + " MW" : num(picco) + " kW", new Rect(0, Yk(picco) - 6, L - 3, 11));
+    if (pv.length) {
+      ctx.setTextColor(PREZZO);
+      ctx.setTextAlignedLeft();
+      ctx.drawTextInRect(num(pMax), new Rect(L + gw + 3, Yp(pMax) - 6, R - 3, 11));
+      ctx.drawTextInRect(num(pMin), new Rect(L + gw + 3, Yp(pMin) - 5, R - 3, 11));
+    }
+  }
   return ctx.getImage();
 }
 
@@ -581,6 +600,28 @@ function intestazione(w, d, famiglia) {
   }
 }
 
+// Cella del riepilogo ricavi: etichetta, euro, dettaglio
+function cella(stack, lab, r, dett) {
+  const c = stack.addStack();
+  c.layoutVertically();
+  testo(c, lab, Font.systemFont(11), TESTO2);
+  testo(c, (r && r.parziale ? "≥ " : "") + euro(r ? r.eur : null), Font.semiboldSystemFont(15));
+  if (dett) testo(c, dett, Font.systemFont(11), TESTO2);
+  return c;
+}
+const det = (r, conMwh) => !r || !r.kwh ? "" : (conMwh ? mwh(r.kwh) + " · " : "") + (r.eur_mwh != null ? num(r.eur_mwh) + " €/MWh" : "");
+
+function legenda(w) {
+  const l = w.addStack();
+  l.centerAlignContent();
+  testo(l, "━ ", Font.boldSystemFont(10), SOLE);
+  testo(l, "produzione kW", Font.systemFont(10), TESTO2);
+  l.addSpacer(10);
+  testo(l, "━ ", Font.boldSystemFont(10), PREZZO);
+  testo(l, "prezzo MGP CSUD €/MWh", Font.systemFont(10), TESTO2);
+  l.addSpacer();
+}
+
 function widgetHome(d, famiglia) {
   const w = new ListWidget();
   w.backgroundColor = SFONDO;
@@ -594,52 +635,73 @@ function widgetHome(d, famiglia) {
   }
   w.addSpacer(famiglia === "small" ? 4 : 6);
   const vs = vsIeri(d);
+  const R = d.ricavi || {};
 
   if (famiglia === "small") {
     const r = w.addStack(); r.bottomAlignContent();
-    testo(r, num(d.potenza_kw), Font.boldRoundedSystemFont(28));
+    testo(r, num(d.potenza_kw), Font.boldRoundedSystemFont(26));
     r.addSpacer(3);
-    testo(r, "kW", Font.mediumSystemFont(14), TESTO2);
+    testo(r, "kW", Font.mediumSystemFont(13), TESTO2);
     testo(w, "oggi " + mwh(d.oggi_kwh), Font.mediumSystemFont(13));
-    if (vs) testo(w, vs.txt, Font.systemFont(12), vs.colore);
+    testo(w, (R.oggi && R.oggi.parziale ? "≥ " : "") + euro(R.oggi ? R.oggi.eur : null), Font.semiboldSystemFont(13), VERDE);
     w.addSpacer();
-    const img = w.addImage(curva(d, 130, 34));
-    img.imageSize = new Size(130, 34);
+    const img = w.addImage(grafico(d, 130, 36, false));
+    img.imageSize = new Size(130, 36);
     return w;
   }
 
-  // Medio e grande: numeri a sinistra, curva a destra
-  const corpo = w.addStack();
-  const sx = corpo.addStack();
-  sx.layoutVertically();
-  const r = sx.addStack(); r.bottomAlignContent();
+  if (famiglia === "medium") {
+    const corpo = w.addStack();
+    const sx = corpo.addStack();
+    sx.layoutVertically();
+    const r = sx.addStack(); r.bottomAlignContent();
+    testo(r, num(d.potenza_kw), Font.boldRoundedSystemFont(28));
+    r.addSpacer(3);
+    testo(r, "kW", Font.mediumSystemFont(14), TESTO2);
+    testo(sx, "oggi " + mwh(d.oggi_kwh), Font.semiboldSystemFont(13));
+    testo(sx, "ricavo " + (R.oggi && R.oggi.parziale ? "≥ " : "") + euro(R.oggi ? R.oggi.eur : null), Font.semiboldSystemFont(13), VERDE);
+    testo(sx, "ieri " + euro(R.ieri ? R.ieri.eur : null), Font.systemFont(12), TESTO2);
+    corpo.addSpacer(8);
+    const img = corpo.addImage(grafico(d, 170, 92, false));
+    img.imageSize = new Size(170, 92);
+    return w;
+  }
+
+  // Grande
+  const top = w.addStack();
+  top.bottomAlignContent();
+  const c1 = top.addStack(); c1.layoutVertically();
+  const r = c1.addStack(); r.bottomAlignContent();
   testo(r, num(d.potenza_kw), Font.boldRoundedSystemFont(30));
   r.addSpacer(3);
   testo(r, "kW", Font.mediumSystemFont(15), TESTO2);
-  testo(sx, d.potenza_pct + "% di " + num(d.kwp) + " kWp", Font.systemFont(12), TESTO2);
-  sx.addSpacer(4);
-  testo(sx, "oggi " + mwh(d.oggi_kwh), Font.semiboldSystemFont(14));
-  if (vs) testo(sx, vs.txt, Font.systemFont(12), vs.colore);
-  else testo(sx, dec(d.resa_oggi || 0, 2) + " kWh/kWp", Font.systemFont(12), TESTO2);
-  corpo.addSpacer(10);
-  const img = corpo.addImage(curva(d, 160, 82));
-  img.imageSize = new Size(160, 82);
+  testo(c1, d.potenza_pct + "% di " + num(d.kwp) + " kWp", Font.systemFont(11), TESTO2);
+  top.addSpacer();
+  const c2 = top.addStack(); c2.layoutVertically();
+  testo(c2, "oggi " + mwh(d.oggi_kwh), Font.semiboldSystemFont(14));
+  if (vs) testo(c2, vs.txt, Font.systemFont(11), vs.colore);
+  else testo(c2, dec(d.resa_oggi || 0, 2) + " kWh/kWp", Font.systemFont(11), TESTO2);
+  top.addSpacer();
+  const c3 = top.addStack(); c3.layoutVertically();
+  testo(c3, d.prezzo_ora != null ? num(d.prezzo_ora) + " €/MWh" : "– €/MWh", Font.semiboldSystemFont(14), PREZZO);
+  testo(c3, "prezzo di quest'ora", Font.systemFont(11), TESTO2);
 
-  if (famiglia === "large") {
-    w.addSpacer(10);
-    const tot = w.addStack();
-    for (const [lab, val] of [["Resa oggi", dec(d.resa_oggi || 0, 2) + " kWh/kWp"], ["Mese", mwh(d.mese_kwh)], ["Anno", mwh(d.anno_kwh)]]) {
-      const c = tot.addStack(); c.layoutVertically();
-      testo(c, lab, Font.systemFont(11), TESTO2);
-      testo(c, val, Font.semiboldSystemFont(14));
-      tot.addSpacer();
-    }
-    w.addSpacer(10);
-    testo(w, "Ultimi 7 giorni (MWh)", Font.systemFont(11), TESTO2);
-    w.addSpacer(4);
-    const b = w.addImage(barre(d, 300, 110));
-    b.imageSize = new Size(300, 110);
-  }
+  w.addSpacer(6);
+  const img = w.addImage(grafico(d, 316, 120, true));
+  img.imageSize = new Size(316, 120);
+  w.addSpacer(2);
+  legenda(w);
+
+  w.addSpacer(8);
+  testo(w, "Ricavo stimato (produzione × prezzo orario)", Font.systemFont(11), TESTO2);
+  w.addSpacer(4);
+  const r1 = w.addStack();
+  cella(r1, "Oggi", R.oggi, det(R.oggi, false)); r1.addSpacer();
+  const ci = cella(r1, "Ieri", R.ieri, det(R.ieri, false)); ci.size = new Size(140, 0);
+  w.addSpacer(6);
+  const r2 = w.addStack();
+  cella(r2, MAIUSC(R.mese && R.mese.nome) + " (a oggi)", R.mese, det(R.mese, true)); r2.addSpacer();
+  const cp = cella(r2, MAIUSC(R.mese_prec && R.mese_prec.nome), R.mese_prec, det(R.mese_prec, true)); cp.size = new Size(140, 0);
   w.addSpacer();
   return w;
 }
@@ -665,7 +727,7 @@ function widgetBlocco(d, famiglia) {
     return w;
   }
   if (famiglia === "accessoryInline") {
-    w.addText("☀︎ " + num(d.potenza_kw) + " kW · oggi " + mwh(d.oggi_kwh));
+    w.addText("☀︎ " + num(d.potenza_kw) + " kW · oggi " + euro(d.ricavi && d.ricavi.oggi ? d.ricavi.oggi.eur : null));
     return w;
   }
   if (famiglia === "accessoryCircular") {
@@ -676,10 +738,10 @@ function widgetBlocco(d, famiglia) {
     u.font = Font.systemFont(10); u.centerAlignText();
     return w;
   }
-  const vs = vsIeri(d);
-  testo(w, "☀︎ FV " + num(d.potenza_kw) + " kW · " + d.potenza_pct + "%", Font.semiboldSystemFont(15));
-  testo(w, "oggi " + mwh(d.oggi_kwh) + (vs ? " · " + vs.txt : ""), Font.systemFont(14));
-  testo(w, (d.daCache ? "⚠︎ " : "") + oraDato(d).txt + " · mese " + mwh(d.mese_kwh), Font.systemFont(14));
+  const R = d.ricavi || {};
+  testo(w, "☀︎ FV " + num(d.potenza_kw) + " kW" + (d.prezzo_ora != null ? " · " + num(d.prezzo_ora) + " €/MWh" : ""), Font.semiboldSystemFont(15));
+  testo(w, "oggi " + mwh(d.oggi_kwh) + " · " + euro(R.oggi ? R.oggi.eur : null), Font.systemFont(14));
+  testo(w, (d.daCache ? "⚠︎ " : "") + oraDato(d).txt + " · " + (R.mese ? R.mese.nome.slice(0, 3) + " " + euro(R.mese.eur) : ""), Font.systemFont(14));
   return w;
 }
 
