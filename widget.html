@@ -507,8 +507,9 @@ function grafico(d, w, h, assi) {
   for (let o = Math.floor(da / 60); o < Math.ceil(a / 60); o++) if (d.prezzi && d.prezzi[o] != null) ore.push(o);
   const pv = ore.map((o) => d.prezzi[o]);
   const pMin = pv.length ? Math.min(...pv) : 0, pMax = pv.length ? Math.max(...pv) : 1;
-  const marg = Math.max((pMax - pMin) * 0.15, 5);
-  const Yp = (e) => T + gh - ((e - (pMin - marg)) / (pMax - pMin + 2 * marg)) * gh;
+  // scala del prezzo da 0 (come energia.html), così le oscillazioni non sembrano più grandi di quanto sono
+  const pTop = Math.max(pMax * 1.1, 1);
+  const Yp = (e) => T + gh - (Math.max(e, 0) / pTop) * gh;
 
   ctx.setStrokeColor(GRIGLIA);
   ctx.setLineWidth(0.5);
@@ -569,7 +570,7 @@ function grafico(d, w, h, assi) {
       ctx.setTextColor(PREZZO);
       ctx.setTextAlignedLeft();
       ctx.drawTextInRect(num(pMax), new Rect(L + gw + 3, Yp(pMax) - 6, R - 3, 11));
-      ctx.drawTextInRect(num(pMin), new Rect(L + gw + 3, Yp(pMin) - 5, R - 3, 11));
+      ctx.drawTextInRect("0", new Rect(L + gw + 3, T + gh - 8, R - 3, 11));
     }
   }
   return ctx.getImage();
